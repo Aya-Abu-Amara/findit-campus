@@ -28,3 +28,13 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Layout: pages in `src/routes`, shared UI in `src/components`, business rules in `src/services`, types in `src/models`, settings in `src/config/app.ts`, demo data in `src/data`. Why: the brief asks for pages, components, services and models kept separate.
+- Rules (email validation, report expiry, search, form validation) are pure functions in `src/services`, tested in `src/test/rules.test.ts`. Why: they move unchanged to the backend stage.
+- Sign-in is a demo (`src/services/authService.ts`): only the email is kept in the browser, the password is never stored. Pages use only `useAuth`, `signIn`, `signOut`. Why: swap in real Lovable Cloud sign-in without touching pages.
+- Reports go through `ReportRepository` in `src/services/reportStore.ts`; sample reports are generated in memory and never saved. Why: one place to replace with a Cloud table and permanent deletion of expired rows.
+- Search goes through `searchReports(reports, query, matcher)`. Why: a semantic matcher can be added later without changing pages.
+- Signed-in pages live under `src/routes/_authenticated/`, guarded in the browser. Why: the demo session exists only in the browser.
+- Brand buttons and inputs use the class recipes in `src/components/styles.ts`. Why: consistent 52px pill buttons and field styling.

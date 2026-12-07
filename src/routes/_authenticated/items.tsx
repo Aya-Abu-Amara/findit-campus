@@ -12,7 +12,7 @@ import { useReports } from "@/hooks/use-reports";
 import type { Report } from "@/models/report";
 import { searchReports } from "@/services/search";
 
-const searchSchema = z.object({ q: fallback(z.string(), "").default("") });
+const searchSchema = z.object({ q: fallback(z.string(), "").optional() });
 
 export const Route = createFileRoute("/_authenticated/items")({
   validateSearch: zodValidator(searchSchema),
@@ -36,14 +36,14 @@ function AllItemsPage() {
   const { q } = Route.useSearch();
   const navigate = Route.useNavigate();
   const reports = useReports();
-  const [query, setQuery] = useState(q);
+  const [query, setQuery] = useState(q ?? "");
   const [contact, setContact] = useState<Report | null>(null);
 
   const results = searchReports(reports, query);
 
   function onSearch(value: string) {
     setQuery(value);
-    void navigate({ to: ".", search: value.trim() ? { q: value } : {}, replace: true });
+    void navigate({ to: ".", search: value.trim() ? { q: value } : { q: undefined }, replace: true });
   }
 
   return (
