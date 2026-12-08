@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 
 import { getSampleReports } from "@/data/sampleReports";
 import { visibleReports } from "@/services/reportLifecycle";
-import { getServerReports, getStoredReports, subscribeReports } from "@/services/reportStore";
+import { reportsQueryOptions } from "@/services/reportStore";
 
-/** All live reports (demo + student-created), newest first; expired ones are left out. */
+/** All live reports (samples + student-created), newest first; expired ones are left out. */
 export function useReports() {
-  const stored = useSyncExternalStore(subscribeReports, getStoredReports, getServerReports);
+  const { data: stored } = useSuspenseQuery(reportsQueryOptions);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {

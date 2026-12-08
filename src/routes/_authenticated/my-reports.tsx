@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ClipboardList } from "lucide-react";
 import { useState } from "react";
@@ -19,7 +20,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { useReports } from "@/hooks/use-reports";
 import type { Report } from "@/models/report";
-import { markReportFound } from "@/services/reportStore";
+import { markReportFound, reportsQueryOptions } from "@/services/reportStore";
 
 export const Route = createFileRoute("/_authenticated/my-reports")({
   head: () => ({
@@ -44,20 +45,25 @@ export const Route = createFileRoute("/_authenticated/my-reports")({
 function MyReportsPage() {
   const { user } = useAuth();
   const reports = useReports();
+  const queryClient = useQueryClient();
   const [pending, setPending] = useState<Report | null>(null);
 
-  const mine = reports.filter((r) => r.ownerEmail === user?.email);
+  const mine = reports.filter((r) => user !== null && r.ownerId === user.id);
 
-  function confirmFound() {
+  async function confirmFound() {
     if (!pending || !user) return;
+    const target = pending;
+    setPending(null);
     try {
-      if (markReportFound(pending.id, user.email)) {
-        toast.success(`“${pending.itemName}” marked as found`);
+      if (await markReportFound(target.id)) {
+        toast.success(`“${target.itemName}” marked as found`);
+      } else {
+        toast.error("This report could not be marked as found.");
       }
+      await queryClient.invalidateQueries({ queryKey: reportsQueryOptions.queryKey });
     } catch {
       toast.error("The change could not be saved. Try again.");
     }
-    setPending(null);
   }
 
   return (
@@ -106,7 +112,7 @@ function MyReportsPage() {
             </AlertDialogCancel>
             <AlertDialogAction
               className="h-11 rounded-full bg-primary px-5 text-primary-foreground hover:bg-primary-hover"
-              onClick={confirmFound}
+              onClick={() => void confirmFound()}
             >
               Mark as Found
             </AlertDialogAction>

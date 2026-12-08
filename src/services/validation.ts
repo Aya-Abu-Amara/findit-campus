@@ -30,6 +30,12 @@ export function validatePassword(raw: string): string | null {
   return raw.length === 0 ? "Password is required." : null;
 }
 
+/** Passwords chosen at registration. */
+export function validateNewPassword(raw: string): string | null {
+  if (raw.length === 0) return "Password is required.";
+  return raw.length < 6 ? "Use at least 6 characters." : null;
+}
+
 export type ReportField = "itemName" | "description" | "location" | "lostDate";
 export type ReportErrors = Partial<Record<ReportField, string>>;
 

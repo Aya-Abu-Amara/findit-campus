@@ -1,60 +1,79 @@
-import type { DemoUser } from "@/models/report";
+import type { User } from "@supabase/supabase-js";
+
+import { supabase } from "@/integrations/supabase/client";
+import type { AppUser } from "@/models/report";
 
 /**
- * DEMO AUTHENTICATION — not secure.
- * Nothing is checked against a server, the password is never stored or sent
- * anywhere, and the "session" is just the email kept in this browser.
- * Replace this module with real sign-in (Lovable Cloud) in the backend stage;
- * pages only use signIn / signOut / the useAuth hook.
+ * Real sign-in on Lovable Cloud. Pages use only signIn / signUp / signOut and
+ * the useAuth hook; the root route feeds session changes in with setSessionUser.
  */
-const SESSION_KEY = "findit.demo-session.v1";
-
-let cached: DemoUser | null | undefined;
+let current: AppUser | null = null;
+let ready = false;
 const listeners = new Set<() => void>();
-
-function read(): DemoUser | null {
-  try {
-    const raw = window.localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === "object" && "email" in parsed) {
-      const email = (parsed as { email: unknown }).email;
-      if (typeof email === "string" && email) return { email };
-    }
-  } catch {
-    // unreadable storage counts as signed out
-  }
-  return null;
-}
-
-function set(user: DemoUser | null) {
-  cached = user;
-  try {
-    if (user) window.localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-    else window.localStorage.removeItem(SESSION_KEY);
-  } catch {
-    // session then lasts until reload
-  }
-  listeners.forEach((l) => l());
-}
 
 export function subscribeAuth(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-export function getCurrentUser(): DemoUser | null {
-  if (cached === undefined) cached = read();
-  return cached;
+export function getCurrentUser(): AppUser | null {
+  return current;
 }
 
-/** Starts a demo session. The password is deliberately not accepted here. */
-export function signIn(email: string): DemoUser {
-  const user = { email: email.trim().toLowerCase() };
-  set(user);
-  return user;
+export function isAuthReady(): boolean {
+  return ready;
 }
 
-export function signOut() {
-  set(null);
+/** Called by the single auth listener in the root route. */
+export function setSessionUser(user: User | null | undefined) {
+  const next = user?.email ? { id: user.id, email: user.email.toLowerCase() } : null;
+  const changed = !ready || next?.id !== current?.id || next?.email !== current?.email;
+  ready = true;
+  if (!changed) return;
+  current = next;
+  listeners.forEach((l) => l());
+}
+
+export type AuthResult = { ok: true; needsConfirmation: boolean } | { ok: false; error: string };
+
+function describe(message: string, code: string | undefined): string {
+  if (code === "invalid_credentials") return "Wrong email or password.";
+  if (code === "email_not_confirmed")
+    return "Confirm your email first: open the link we sent to your university inbox.";
+  if (code === "user_already_exists")
+    return "An account with this email already exists. Log in instead.";
+  if (code === "weak_password") return "Choose a stronger password.";
+  if (code === "over_email_send_rate_limit" || code === "over_request_rate_limit")
+    return "Too many attempts. Wait a few minutes and try again.";
+  return message || "Something went wrong. Try again.";
+}
+
+export async function signIn(email: string, password: string): Promise<AuthResult> {
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+  if (error) return { ok: false, error: describe(error.message, error.code) };
+  setSessionUser(data.user);
+  return { ok: true, needsConfirmation: false };
+}
+
+export async function signUp(email: string, password: string): Promise<AuthResult> {
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim().toLowerCase(),
+    password,
+    options: { emailRedirectTo: window.location.origin },
+  });
+  if (error) return { ok: false, error: describe(error.message, error.code) };
+  // An address that is already registered comes back with no identities.
+  if (data.user && data.user.identities?.length === 0) {
+    return { ok: false, error: describe("", "user_already_exists") };
+  }
+  if (data.session) setSessionUser(data.user);
+  return { ok: true, needsConfirmation: data.session === null };
+}
+
+export async function signOut(): Promise<void> {
+  await supabase.auth.signOut();
+  setSessionUser(null);
 }

@@ -9,6 +9,8 @@ export interface Report {
   lostDate: string;
   imageUrl: string | null;
   status: ReportStatus;
+  /** Account id of the student who published it; empty for sample items. */
+  ownerId: string;
   ownerEmail: string;
   /** Publication time, epoch milliseconds. */
   createdAt: number;
@@ -21,9 +23,9 @@ export interface NewReportInput {
   description: string;
   location: string;
   lostDate: string;
-  imageUrl: string | null;
 }
 
-export interface DemoUser {
+export interface AppUser {
+  id: string;
   email: string;
 }

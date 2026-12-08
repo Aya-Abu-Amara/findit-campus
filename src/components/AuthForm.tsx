@@ -6,8 +6,12 @@ import { fieldInput, primaryButton } from "@/components/styles";
 import { Wordmark } from "@/components/Wordmark";
 import { APP_SLOGAN } from "@/config/app";
 import { useAuth } from "@/hooks/use-auth";
-import { signIn } from "@/services/authService";
-import { validatePassword, validateUniversityEmail } from "@/services/validation";
+import { signIn, signUp } from "@/services/authService";
+import {
+  validateNewPassword,
+  validatePassword,
+  validateUniversityEmail,
+} from "@/services/validation";
 
 interface AuthFormProps {
   mode: "login" | "register";
@@ -24,20 +28,37 @@ export function AuthForm({ mode }: AuthFormProps) {
     email: null,
     password: null,
   });
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [confirmSentTo, setConfirmSentTo] = useState<string | null>(null);
 
   // Already signed in: go straight to the items.
   useEffect(() => {
     if (ready && user) void navigate({ to: "/items", replace: true });
   }, [ready, user, navigate]);
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    const next = { email: validateUniversityEmail(email), password: validatePassword(password) };
+    if (busy) return;
+    const next = {
+      email: validateUniversityEmail(email),
+      password: login ? validatePassword(password) : validateNewPassword(password),
+    };
     setErrors(next);
+    setFormError(null);
     if (next.email || next.password) return;
-    // Demo sign-in: the password is only checked for being filled in, then discarded.
-    signIn(email);
+    setBusy(true);
+    const result = login ? await signIn(email, password) : await signUp(email, password);
+    setBusy(false);
+    if (!result.ok) {
+      setFormError(result.error);
+      return;
+    }
     setPassword("");
+    if (result.needsConfirmation) {
+      setConfirmSentTo(email.trim().toLowerCase());
+      return;
+    }
     void navigate({ to: "/items", replace: true });
   }
 
@@ -53,7 +74,7 @@ export function AuthForm({ mode }: AuthFormProps) {
           {login ? "Log In" : "Create Account"}
         </h1>
 
-        <form className="mt-8 flex flex-col gap-3" onSubmit={submit} noValidate>
+        <form className="mt-8 flex flex-col gap-3" onSubmit={(e) => void submit(e)} noValidate>
           <div>
             <label htmlFor="email" className="sr-only">
               University Email
@@ -127,8 +148,19 @@ export function AuthForm({ mode }: AuthFormProps) {
             )}
           </div>
 
-          <button type="submit" className={`${primaryButton} mt-3`}>
-            {login ? "Log In" : "Register"}
+          {formError && (
+            <p role="alert" className="text-sm text-destructive">
+              {formError}
+            </p>
+          )}
+          {confirmSentTo && (
+            <p role="status" className="rounded-lg bg-accent px-4 py-3 text-sm text-foreground">
+              Almost done: we sent a confirmation link to {confirmSentTo}. Open it, then log in.
+            </p>
+          )}
+
+          <button type="submit" disabled={busy} className={`${primaryButton} mt-3`}>
+            {busy ? "Please wait…" : login ? "Log In" : "Register"}
           </button>
         </form>
 
@@ -142,10 +174,6 @@ export function AuthForm({ mode }: AuthFormProps) {
           </Link>
         </p>
       </div>
-
-      <p className="max-w-[480px] text-center text-xs text-muted-foreground">
-        Demo version: sign-in is simulated and passwords are not checked or saved.
-      </p>
     </main>
   );
 }

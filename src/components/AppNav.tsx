@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 
 import { Wordmark } from "@/components/Wordmark";
@@ -8,6 +9,14 @@ const tab =
 
 export function AppNav() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  async function logout() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await signOut();
+    void navigate({ to: "/", replace: true });
+  }
 
   return (
     <header className="border-b border-border/60 bg-background">
@@ -31,10 +40,7 @@ export function AppNav() {
           <button
             type="button"
             className={tab}
-            onClick={() => {
-              signOut();
-              void navigate({ to: "/", replace: true });
-            }}
+            onClick={() => void logout()}
           >
             Logout
           </button>

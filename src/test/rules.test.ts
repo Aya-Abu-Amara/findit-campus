@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import type { Report } from "@/models/report";
 import { isExpired, visibleReports } from "@/services/reportLifecycle";
 import { searchReports } from "@/services/search";
-import { validateReport, validateUniversityEmail } from "@/services/validation";
+import {
+  validateNewPassword,
+  validateReport,
+  validateUniversityEmail,
+} from "@/services/validation";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -17,6 +21,7 @@ function report(over: Partial<Report> = {}): Report {
     lostDate: "2026-12-01",
     imageUrl: null,
     status: "lost",
+    ownerId: "u1",
     ownerEmail: "a@asu.edu.jo",
     createdAt: 0,
     foundAt: null,
@@ -44,6 +49,14 @@ describe("university email", () => {
     expect(validateUniversityEmail("S@Students.asu.edu.jo ", ["asu.edu.jo"])).toBeNull();
     expect(validateUniversityEmail("s@other.edu", ["asu.edu.jo"])).not.toBeNull();
     expect(validateUniversityEmail("s@fakeasu.edu.jo", ["asu.edu.jo"])).not.toBeNull();
+  });
+});
+
+describe("new password", () => {
+  it("needs at least 6 characters", () => {
+    expect(validateNewPassword("")).not.toBeNull();
+    expect(validateNewPassword("12345")).not.toBeNull();
+    expect(validateNewPassword("123456")).toBeNull();
   });
 });
 
@@ -92,12 +105,11 @@ describe("report form", () => {
     description: "Two keys",
     location: "Parking",
     lostDate: "2026-12-06",
-    imageUrl: null,
   };
 
   it("requires name, description, location and date", () => {
     const errors = validateReport(
-      { itemName: " ", description: "", location: "", lostDate: "", imageUrl: null },
+      { itemName: " ", description: "", location: "", lostDate: "" },
       "2026-12-06",
     );
     expect(Object.keys(errors).sort()).toEqual(

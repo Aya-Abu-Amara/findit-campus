@@ -14,13 +14,58 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      reports: {
+        Row: {
+          created_at: string
+          description: string
+          found_at: string | null
+          id: string
+          image_path: string | null
+          item_name: string
+          location: string
+          lost_date: string
+          owner_email: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description: string
+          found_at?: string | null
+          id?: string
+          image_path?: string | null
+          item_name: string
+          location: string
+          lost_date: string
+          owner_email?: string
+          status?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          found_at?: string | null
+          id?: string
+          image_path?: string | null
+          item_name?: string
+          location?: string
+          lost_date?: string
+          owner_email?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      is_university_email: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

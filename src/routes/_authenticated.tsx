@@ -1,25 +1,44 @@
-import { Outlet, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { Outlet, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 
 import { AppNav } from "@/components/AppNav";
-import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { reportsQueryOptions } from "@/services/reportStore";
 
-// Pages for signed-in students. The demo session lives in the browser, so the
-// check runs there; real sign-in will also enforce access on the server.
+// Pages for signed-in students. The session is kept in the browser, so the
+// check runs there; the database enforces who may read and change reports.
 export const Route = createFileRoute("/_authenticated")({
+  ssr: false,
+  beforeLoad: async () => {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) throw redirect({ to: "/" });
+  },
+  loader: ({ context }) => context.queryClient.ensureQueryData(reportsQueryOptions),
   component: AuthenticatedLayout,
+  errorComponent: LoadError,
+  notFoundComponent: () => (
+    <div className="min-h-screen bg-background p-8 text-center text-foreground">
+      Page not found.
+    </div>
+  ),
 });
 
+function LoadError() {
+  const router = useRouter();
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-4 text-center">
+      <p className="text-base text-foreground">The reports could not be loaded.</p>
+      <button
+        type="button"
+        className="h-11 rounded-full bg-primary px-6 text-base font-medium text-primary-foreground"
+        onClick={() => void router.invalidate()}
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
+
 function AuthenticatedLayout() {
-  const { user, ready } = useAuth();
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (ready && !user) void navigate({ to: "/", replace: true });
-  }, [ready, user, navigate]);
-
-  if (!ready || !user) return <div className="min-h-screen bg-background" />;
-
   return (
     <div className="min-h-screen bg-background">
       <AppNav />

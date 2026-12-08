@@ -101,6 +101,7 @@ export function getSampleReports(): Report[] {
         lostDate: format(createdAt, "yyyy-MM-dd"),
         imageUrl: s.imageUrl,
         status: found ? "found" : "lost",
+        ownerId: "",
         ownerEmail: `${s.owner}@${domain}`,
         createdAt,
         foundAt: found ? base - (s.foundHoursAgo ?? 0) * HOUR : null,

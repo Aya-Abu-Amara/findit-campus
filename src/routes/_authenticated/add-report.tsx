@@ -1,13 +1,14 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { ChevronDown, Upload, X } from "lucide-react";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { fieldInput, primaryButton } from "@/components/styles";
 import { useAuth } from "@/hooks/use-auth";
 import { prepareItemImage } from "@/services/imageUpload";
-import { addReport } from "@/services/reportStore";
+import { addReport, reportsQueryOptions } from "@/services/reportStore";
 import { validateReport, type ReportErrors } from "@/services/validation";
 
 export const Route = createFileRoute("/_authenticated/add-report")({
@@ -73,10 +74,20 @@ function Row({
 function AddReportPage() {
   const { user } = useAuth();
   const [form, setForm] = useState(emptyForm);
-  const [image, setImage] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const [image, setImage] = useState<{ blob: Blob; preview: string } | null>(null);
+  const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<ReportErrors>({});
   const fileInput = useRef<HTMLInputElement>(null);
   const today = format(new Date(), "yyyy-MM-dd");
+
+  // Release the preview when the photo is replaced or the page closes.
+  useEffect(() => {
+    const preview = image?.preview;
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [image]);
 
   function update(field: keyof typeof emptyForm, value: string) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -85,25 +96,29 @@ function AddReportPage() {
   async function onFile(file: File | undefined) {
     if (!file) return;
     try {
-      setImage(await prepareItemImage(file));
+      const blob = await prepareItemImage(file);
+      setImage({ blob, preview: URL.createObjectURL(blob) });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "This image could not be used.");
     }
     if (fileInput.current) fileInput.current.value = "";
   }
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!user) return;
-    const input = { ...form, imageUrl: image };
-    const next = validateReport(input, today);
+    if (!user || saving) return;
+    const next = validateReport(form, today);
     setErrors(next);
     if (Object.keys(next).length > 0) return;
+    setSaving(true);
     try {
-      addReport(input, user.email);
+      await addReport(form, image?.blob ?? null, user.id);
+      await queryClient.invalidateQueries({ queryKey: reportsQueryOptions.queryKey });
     } catch {
-      toast.error("The report could not be saved. Try again with a smaller image or without one.");
+      toast.error("The report could not be saved. Check your connection and try again.");
       return;
+    } finally {
+      setSaving(false);
     }
     toast.success("Report added", { description: "It now appears in All Items and My Reports." });
     setForm(emptyForm);
@@ -117,7 +132,7 @@ function AddReportPage() {
     <div className="mx-auto max-w-2xl">
       <h1 className="sr-only">Add Report</h1>
       <form
-        onSubmit={submit}
+        onSubmit={(e) => void submit(e)}
         noValidate
         className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-panel ring-1 ring-border/50 sm:p-7"
       >
@@ -200,7 +215,7 @@ function AddReportPage() {
           {image ? (
             <div className="flex items-center gap-4 rounded-lg border border-input p-3">
               <img
-                src={image}
+                src={image.preview}
                 alt="Selected item preview"
                 className="aspect-[5/4] w-32 rounded-md object-cover"
               />
@@ -233,8 +248,8 @@ function AddReportPage() {
           )}
         </Row>
 
-        <button type="submit" className={`${primaryButton} mt-2`}>
-          Add Report
+        <button type="submit" disabled={saving} className={`${primaryButton} mt-2`}>
+          {saving ? "Saving…" : "Add Report"}
         </button>
       </form>
     </div>
